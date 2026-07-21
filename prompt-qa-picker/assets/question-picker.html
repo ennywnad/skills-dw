@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Q&A</title>
+<style>
+  :root {
+    --bg: #101214;
+    --panel: #17191c;
+    --panel-border: #2a2d31;
+    --text: #e8e6e1;
+    --text-dim: #93968f;
+    --accent: #4fb286;
+    --accent-dim: #2c5c47;
+    --danger: #c9634f;
+    --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    padding: 24px 16px 80px;
+    line-height: 1.4;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 {
+    font-size: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+  .sub { color: var(--text-dim); font-size: 13px; margin: 0 0 20px; }
+
+  /* --- Paste screen --- */
+  #pasteScreen textarea {
+    width: 100%;
+    min-height: 220px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 14px;
+    border-radius: 10px;
+    resize: vertical;
+  }
+  #pasteScreen textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  button {
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    padding: 11px 18px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #0b1210; }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--panel-border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--text-dim); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+  .error {
+    color: var(--danger);
+    font-size: 13px;
+    margin-top: 10px;
+    display: none;
+    font-family: var(--mono);
+  }
+  .example {
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+  .example summary { cursor: pointer; user-select: none; }
+  .example pre {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 12px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-dim);
+  }
+
+  /* --- Form screen --- */
+  #formScreen { display: none; }
+  .progress {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+  .progress-bar {
+    height: 3px;
+    background: var(--panel-border);
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+  .q-card {
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .q-card.answered { border-color: var(--accent-dim); }
+  .q-idx {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .q-text { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  .options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt {
+    background: #1e2124;
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 9px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .opt:hover { border-color: var(--text-dim); }
+  .opt.selected {
+    background: var(--accent-dim);
+    border-color: var(--accent);
+    color: #d7f5e6;
+  }
+  .comment-box {
+    width: 100%;
+    margin-top: 10px;
+    background: #1e2124;
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13.5px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    resize: vertical;
+    min-height: 38px;
+  }
+  .comment-box::placeholder { color: #5c5f5a; }
+  .comment-box:focus { outline: none; border-color: var(--accent); }
+  .comment-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 10px;
+    margin-bottom: 4px;
+    display: block;
+  }
+
+  .sticky-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(to top, var(--bg) 60%, transparent);
+    padding: 20px 16px 16px;
+  }
+  .sticky-bar-inner { max-width: 640px; margin: 0 auto; display: flex; gap: 10px; }
+  .sticky-bar button { flex: 1; }
+
+  /* --- Output screen --- */
+  #outputScreen { display: none; }
+  #outputBox {
+    width: 100%;
+    min-height: 200px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 14px;
+    border-radius: 10px;
+    resize: vertical;
+    white-space: pre-wrap;
+  }
+  .copied-flag {
+    font-size: 13px;
+    color: var(--accent);
+    margin-left: 4px;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+  }
+  .copied-flag.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- SCREEN 1: paste JSON -->
+  <div id="pasteScreen">
+    <h1>Prompt Q&A</h1>
+    <p class="sub">Paste a batch of questions (JSON) below, then click through them.</p>
+    <textarea id="jsonInput" placeholder="Paste question JSON here..."></textarea>
+    <div class="row">
+      <button class="btn-primary" onclick="loadQuestions()">Load questions</button>
+      <button class="btn-ghost" onclick="loadExample()">Try an example</button>
+    </div>
+    <div class="error" id="jsonError"></div>
+
+    <details class="example">
+      <summary>Expected format</summary>
+      <pre id="schemaExample"></pre>
+    </details>
+  </div>
+
+  <!-- SCREEN 2: answer questions -->
+  <div id="formScreen">
+    <h1>Prompt Q&A</h1>
+    <div class="progress">
+      <span id="progressText"></span>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <div id="questionList"></div>
+    <div style="height: 90px;"></div>
+    <div class="sticky-bar">
+      <div class="sticky-bar-inner">
+        <button class="btn-ghost" onclick="resetAll()">Start over</button>
+        <button class="btn-primary" onclick="generateOutput()">Generate answers &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: output -->
+  <div id="outputScreen">
+    <h1>Prompt Q&A</h1>
+    <p class="sub">Copy this into your prompt.</p>
+    <textarea id="outputBox" readonly></textarea>
+    <div class="row">
+      <button class="btn-primary" onclick="copyOutput()">Copy to clipboard</button>
+      <span class="copied-flag" id="copiedFlag">Copied</span>
+      <button class="btn-ghost" onclick="showForm()">&larr; Back to questions</button>
+      <button class="btn-danger" onclick="resetAll()">Start over</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const EXAMPLE = {
+  questions: [
+    { id: "q1", text: "Which GCP region should this deploy to?", type: "single",
+      options: ["us-central1", "us-east1", "europe-west1", "Other"] },
+    { id: "q2", text: "Which environments need this module?", type: "multi",
+      options: ["dev", "staging", "prod"] },
+    { id: "q3", text: "Any naming convention or constraints I should follow?", type: "text" }
+  ]
+};
+
+document.getElementById('schemaExample').textContent = JSON.stringify({
+  questions: [
+    { id: "q1", text: "Question text here", type: "single", options: ["Option A", "Option B"] },
+    { id: "q2", text: "Multi-select question", type: "multi", options: ["A", "B", "C"] },
+    { id: "q3", text: "Open-ended question (no options)", type: "text" }
+  ]
+}, null, 2);
+
+let questions = [];
+let answers = {}; // id -> { selected: [...], comment: "" }
+
+function loadExample() {
+  document.getElementById('jsonInput').value = JSON.stringify(EXAMPLE, null, 2);
+}
+
+function loadQuestions() {
+  const raw = document.getElementById('jsonInput').value.trim();
+  const errEl = document.getElementById('jsonError');
+  errEl.style.display = 'none';
+  if (!raw) {
+    errEl.textContent = 'Paste some question JSON first.';
+    errEl.style.display = 'block';
+    return;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    errEl.textContent = 'Could not parse JSON: ' + e.message;
+    errEl.style.display = 'block';
+    return;
+  }
+  const qs = Array.isArray(parsed) ? parsed : parsed.questions;
+  if (!Array.isArray(qs) || qs.length === 0) {
+    errEl.textContent = 'No questions found. Expecting a "questions" array.';
+    errEl.style.display = 'block';
+    return;
+  }
+  questions = qs.map((q, i) => ({
+    id: q.id || ('q' + (i + 1)),
+    text: q.text || '(untitled question)',
+    type: q.type === 'multi' ? 'multi' : (q.type === 'text' ? 'text' : 'single'),
+    options: Array.isArray(q.options) ? q.options : []
+  }));
+  answers = {};
+  questions.forEach(q => { answers[q.id] = { selected: [], comment: '' }; });
+  renderForm();
+  showScreen('form');
+}
+
+function renderForm() {
+  const list = document.getElementById('questionList');
+  list.innerHTML = '';
+  questions.forEach((q, i) => {
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.id = 'card-' + q.id;
+
+    const idx = document.createElement('div');
+    idx.className = 'q-idx';
+    idx.textContent = (i + 1) + ' / ' + questions.length;
+    card.appendChild(idx);
+
+    const txt = document.createElement('div');
+    txt.className = 'q-text';
+    txt.textContent = q.text;
+    card.appendChild(txt);
+
+    if (q.options && q.options.length > 0) {
+      const optsWrap = document.createElement('div');
+      optsWrap.className = 'options';
+      q.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'opt';
+        btn.textContent = opt;
+        btn.onclick = () => toggleOption(q, opt, btn);
+        optsWrap.appendChild(btn);
+      });
+      card.appendChild(optsWrap);
+    }
+
+    const label = document.createElement('span');
+    label.className = 'comment-label';
+    label.textContent = q.type === 'text' ? 'Answer' : 'Comment (optional)';
+    card.appendChild(label);
+
+    const comment = document.createElement('textarea');
+    comment.className = 'comment-box';
+    comment.placeholder = q.type === 'text' ? 'Type your answer...' : 'Add any extra detail...';
+    comment.oninput = () => {
+      answers[q.id].comment = comment.value;
+      updateCardState(q);
+      updateProgress();
+    };
+    card.appendChild(comment);
+
+    list.appendChild(card);
+  });
+  updateProgress();
+}
+
+function toggleOption(q, opt, btnEl) {
+  const a = answers[q.id];
+  if (q.type === 'single') {
+    a.selected = a.selected[0] === opt ? [] : [opt];
+    const siblings = btnEl.parentElement.querySelectorAll('.opt');
+    siblings.forEach(s => s.classList.remove('selected'));
+    if (a.selected.length) btnEl.classList.add('selected');
+  } else {
+    const pos = a.selected.indexOf(opt);
+    if (pos >= 0) { a.selected.splice(pos, 1); btnEl.classList.remove('selected'); }
+    else { a.selected.push(opt); btnEl.classList.add('selected'); }
+  }
+  updateCardState(q);
+  updateProgress();
+}
+
+function updateCardState(q) {
+  const a = answers[q.id];
+  const card = document.getElementById('card-' + q.id);
+  const answered = a.selected.length > 0 || a.comment.trim().length > 0;
+  card.classList.toggle('answered', answered);
+}
+
+function updateProgress() {
+  const total = questions.length;
+  const done = questions.filter(q => {
+    const a = answers[q.id];
+    return a.selected.length > 0 || a.comment.trim().length > 0;
+  }).length;
+  document.getElementById('progressText').textContent = done + ' of ' + total + ' answered';
+  document.getElementById('progressFill').style.width = (total ? (done / total * 100) : 0) + '%';
+}
+
+function generateOutput() {
+  const lines = [];
+  questions.forEach(q => {
+    const a = answers[q.id];
+    let valueParts = [];
+    if (a.selected.length) valueParts.push(a.selected.join(', '));
+    if (a.comment.trim()) valueParts.push(a.comment.trim());
+    const value = valueParts.length ? valueParts.join(' — ') : '(no answer)';
+    lines.push('Q: ' + q.text);
+    lines.push('A: ' + value);
+    lines.push('');
+  });
+  document.getElementById('outputBox').value = lines.join('\n').trim();
+  showScreen('output');
+}
+
+function copyOutput() {
+  const box = document.getElementById('outputBox');
+  box.select();
+  navigator.clipboard.writeText(box.value).then(() => {
+    const flag = document.getElementById('copiedFlag');
+    flag.classList.add('show');
+    setTimeout(() => flag.classList.remove('show'), 1500);
+  }).catch(() => {
+    document.execCommand('copy');
+  });
+}
+
+function showForm() { showScreen('form'); }
+
+function resetAll() {
+  questions = [];
+  answers = {};
+  document.getElementById('jsonInput').value = '';
+  showScreen('paste');
+}
+
+function showScreen(name) {
+  document.getElementById('pasteScreen').style.display = name === 'paste' ? 'block' : 'none';
+  document.getElementById('formScreen').style.display = name === 'form' ? 'block' : 'none';
+  document.getElementById('outputScreen').style.display = name === 'output' ? 'block' : 'none';
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
